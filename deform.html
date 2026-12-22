@@ -4,41 +4,127 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ShellMap real-time deformation</title>
-<meta name="claude:search" content="A short looping video for the ShellMap Blender add-on: a brick surface bends into a deep curve and back while two spheres ride along, and the bricks keep their real outline at the edge. Full-width 16:9 video on a dark frame, playing silently in a loop.">
+<meta name="claude:search" content="A short looping video for the ShellMap Blender add-on: a brick surface bends into a deep curve and back while two spheres ride along, and the bricks keep their real outline at the edge. Hovering with the mouse shows a round magnifier with a sharper close-up of the bricks. Full-width 16:9 video on a dark frame.">
 <style>
 :root{color-scheme:dark}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;background:#0d0d0d;overflow:hidden;font:13px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#fff}
 body{display:grid;place-items:center}
-#box{position:relative;width:min(100vw,177.78vh);aspect-ratio:16/9}
-video{display:block;width:100%;height:100%;object-fit:cover}
-.tag{position:absolute;right:12px;bottom:12px;padding:5px 10px;border-radius:6px;background:rgba(0,0,0,.55);pointer-events:none}
-@media (max-width:480px){.tag{right:8px;bottom:8px;font-size:12px}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
+<style>
+#box{position:relative;width:min(100vw,177.78vh);aspect-ratio:16/9;overflow:hidden}
+#box.zoom{cursor:none}
+video{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:cover}
+#lens{position:absolute;left:0;top:0;border-radius:50%;border:3px solid #fff;box-shadow:0 6px 24px rgba(0,0,0,.55);background:#0d0d0d;pointer-events:none;visibility:hidden}
+.tag{position:absolute;bottom:12px;padding:5px 10px;border-radius:6px;background:rgba(0,0,0,.55);pointer-events:none;transition:opacity .4s}
+#rt{right:12px}
+#hint{left:12px;display:none}
+@media (max-width:480px){.tag{bottom:8px;font-size:12px}#rt{right:8px}}
+</style>
 <div id="box">
   <video id="v" autoplay muted loop playsinline preload="auto" poster="deform.jpg" aria-label="A brick surface bends in real time; the bricks keep their outline at the edge">
     <source src="deform.webm" type="video/webm">
     <source src="deform.mp4" type="video/mp4">
   </video>
-  <span class="tag">ShellMap · EEVEE</span>
+  <canvas id="lens" aria-hidden="true"></canvas>
+  <span class="tag" id="hint">Hover to zoom</span>
+  <span class="tag" id="rt">ShellMap · EEVEE</span>
 </div>
 <script>
 {
-  const v = document.getElementById('v');
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    v.removeAttribute('autoplay');                  // nur auf Wunsch abspielen
-    v.pause();
-    v.controls = true;
+  const box = document.getElementById('box'), lens = document.getElementById('lens'), hint = document.getElementById('hint');
+  const ctx = lens.getContext('2d');
+  const ZOOM = 3;
+  let video = document.getElementById('v'), hd = null, inView = false, over = false, px = 0, py = 0, raf = 0;
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const canZoom = matchMedia('(hover: hover) and (pointer: fine)').matches;
+
+  const play = () => video.play().catch(() => { video.controls = true; });
+
+  if (reduced) {
+    video.removeAttribute('autoplay');                  // nur auf Wunsch abspielen
+    video.pause();
+    video.controls = true;
   } else {
     // nur laufen, solange das Video zu sehen ist
     const io = new IntersectionObserver(es => {
-      if (es[0].isIntersecting) v.play().catch(() => { v.controls = true; });
-      else v.pause();
+      inView = es[0].isIntersecting;
+      if (inView) play(); else video.pause();
     });
-    io.observe(v);
+    io.observe(box);
+  }
+
+  // Schärfere Fassung erst laden, wenn jemand mit der Maus darüber geht, dann gegen die kleine tauschen
+  const loadHD = () => {
+    if (hd) return;
+    hd = document.createElement('video');
+    Object.assign(hd, {muted: true, loop: true, playsInline: true, preload: 'auto'});
+    hd.setAttribute('aria-hidden', 'true');
+    hd.style.visibility = 'hidden';
+    for (const [src, type] of [['deform_hd.webm', 'video/webm'], ['deform_hd.mp4', 'video/mp4']]) {
+      const s = document.createElement('source');
+      s.src = src; s.type = type;
+      hd.append(s);
+    }
+    box.insertBefore(hd, lens);
+    hd.addEventListener('canplaythrough', () => {
+      hd.currentTime = video.currentTime;
+      hd.addEventListener('seeked', async () => {
+        if (!video.paused) await hd.play().catch(() => {});
+        hd.style.visibility = '';
+        hd.setAttribute('aria-label', video.getAttribute('aria-label'));
+        const old = video;
+        video = hd;
+        old.pause();
+        old.remove();                                   // gibt den Decoder der kleinen Fassung frei
+      }, {once: true});
+    }, {once: true});
+  };
+
+  const draw = () => {
+    raf = 0;
+    if (!over) return;
+    const r = box.getBoundingClientRect(), L = lens.clientWidth, dpr = devicePixelRatio || 1;
+    const cw = Math.round(L * dpr);
+    if (lens.width !== cw) lens.width = lens.height = cw;
+    const vw = video.videoWidth, vh = video.videoHeight;
+    ctx.fillStyle = '#0d0d0d';
+    ctx.fillRect(0, 0, cw, cw);
+    if (vw) {
+      const s = (L / ZOOM) * (vw / r.width);           // Ausschnitt in Videopixeln
+      const cx = px / r.width * vw, cy = py / r.height * vh;
+      ctx.drawImage(video, cx - s / 2, cy - s / 2, s, s, 0, 0, cw, cw);
+    }
+    lens.style.transform = `translate(${px - L / 2}px, ${py - L / 2}px)`;
+    raf = requestAnimationFrame(draw);
+  };
+
+  if (canZoom && !reduced) {
+    hint.style.display = 'block';
+    const size = () => { lens.style.width = lens.style.height = Math.round(Math.min(240, box.clientWidth * 0.34)) + 'px'; };
+    size();
+    addEventListener('resize', size);
+    box.addEventListener('pointerenter', loadHD);
+    box.addEventListener('pointermove', e => {
+      if (e.pointerType !== 'mouse' && e.pointerType !== 'pen') return;
+      const r = box.getBoundingClientRect();
+      px = e.clientX - r.left; py = e.clientY - r.top;
+      if (!over) {
+        over = true;
+        lens.style.visibility = 'visible';
+        box.classList.add('zoom');
+        hint.style.opacity = 0;
+      }
+      if (!raf) raf = requestAnimationFrame(draw);
+    });
+    box.addEventListener('pointerleave', () => {
+      over = false;
+      lens.style.visibility = 'hidden';
+      box.classList.remove('zoom');
+    });
   }
 }
 </script>
