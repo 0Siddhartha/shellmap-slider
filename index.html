@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ShellMap before and after</title>
-<meta name="claude:search" content="A before and after image slider for the ShellMap Blender add-on. Drag the white divider to wipe between the plain base mesh, shown as clay or wireframe, and the final EEVEE render with layered stone relief. One full-width 16:9 picture on a dark frame with a small Clay or Wireframe switch. Also called an image comparison or wipe slider.">
+<meta name="claude:search" content="A before and after image slider for the ShellMap Blender add-on. Drag the white divider to wipe between the same scene without ShellMap, the plain base mesh as clay or wireframe, and the final EEVEE render with layered stone relief. One full-width 16:9 picture on a dark frame with a small Flat, Clay or Wireframe switch. Also called an image comparison or wipe slider.">
 <style>
 :root{color-scheme:dark;--ink:#fff;--glass:rgba(0,0,0,.55);--focus:#f2c14e}
 *{box-sizing:border-box;min-width:0}
@@ -31,21 +31,22 @@ body{display:grid;place-items:center}
 </style>
 <div id="cmp">
   <img id="after" src="render.jpg" alt="Final EEVEE render with ShellMap relief" draggable="false">
-  <img id="before" src="clay.jpg" alt="Base mesh in clay" draggable="false">
+  <img id="before" src="flat.jpg" alt="The same scene without ShellMap" draggable="false">
   <div id="bar"></div>
   <div id="knob" role="slider" tabindex="0" aria-label="Comparison position" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50">
     <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><path d="M8 5 2 11l6 6M14 5l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
   </div>
-  <span class="tag" id="lt">Base mesh</span>
+  <span class="tag" id="lt">Without ShellMap</span>
   <span class="tag" id="rt">ShellMap · EEVEE</span>
   <div id="mode" role="group" aria-label="Base mesh view">
-    <button type="button" data-src="clay.jpg" data-alt="Base mesh in clay" aria-pressed="true">Clay</button>
-    <button type="button" data-src="wire.jpg" data-alt="Base mesh as wireframe" aria-pressed="false">Wireframe</button>
+    <button type="button" data-src="flat.jpg" data-alt="The same scene without ShellMap" data-tag="Without ShellMap" aria-pressed="true">Flat</button>
+    <button type="button" data-src="clay.jpg" data-alt="Base mesh in clay" data-tag="Base mesh" aria-pressed="false">Clay</button>
+    <button type="button" data-src="wire.jpg" data-alt="Base mesh as wireframe" data-tag="Wireframe" aria-pressed="false">Wireframe</button>
   </div>
 </div>
 <script>
 {
-  const c = document.getElementById('cmp'), k = document.getElementById('knob'), before = document.getElementById('before');
+  const c = document.getElementById('cmp'), k = document.getElementById('knob'), before = document.getElementById('before'), tag = document.getElementById('lt');
   const buttons = [...document.querySelectorAll('#mode button')];
   let x = 50, drag = false, touched = false;
 
@@ -78,6 +79,7 @@ body{display:grid;place-items:center}
     b.addEventListener('click', () => {
       before.src = b.dataset.src;
       before.alt = b.dataset.alt;
+      tag.textContent = b.dataset.tag;
       for (const o of buttons) o.setAttribute('aria-pressed', o === b);
     });
   }
