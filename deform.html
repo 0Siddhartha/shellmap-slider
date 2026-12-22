@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ShellMap real-time deformation</title>
+<meta name="claude:search" content="A short looping video for the ShellMap Blender add-on: a brick surface bends into a deep curve and back while two spheres ride along, and the bricks keep their real outline at the edge. Full-width 16:9 video on a dark frame, playing silently in a loop.">
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#0d0d0d;overflow:hidden;font:13px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#fff}
+body{display:grid;place-items:center}
+#box{position:relative;width:min(100vw,177.78vh);aspect-ratio:16/9}
+video{display:block;width:100%;height:100%;object-fit:cover}
+.tag{position:absolute;right:12px;bottom:12px;padding:5px 10px;border-radius:6px;background:rgba(0,0,0,.55);pointer-events:none}
+@media (max-width:480px){.tag{right:8px;bottom:8px;font-size:12px}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="box">
+  <video id="v" autoplay muted loop playsinline preload="auto" poster="deform.jpg" aria-label="A brick surface bends in real time; the bricks keep their outline at the edge">
+    <source src="deform.webm" type="video/webm">
+    <source src="deform.mp4" type="video/mp4">
+  </video>
+  <span class="tag">ShellMap · EEVEE</span>
+</div>
+<script>
+{
+  const v = document.getElementById('v');
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    v.removeAttribute('autoplay');                  // nur auf Wunsch abspielen
+    v.pause();
+    v.controls = true;
+  } else {
+    // nur laufen, solange das Video zu sehen ist
+    const io = new IntersectionObserver(es => {
+      if (es[0].isIntersecting) v.play().catch(() => { v.controls = true; });
+      else v.pause();
+    });
+    io.observe(v);
+  }
+}
+</script>
+</body>
+</html>
